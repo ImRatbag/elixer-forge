@@ -102,7 +102,7 @@ ram-rider|Ram Rider|5|t|W|6|0|0|8|0|0
 goblin-machine|Goblin Machine|5|t|W|3|0|0|5|0|0
 ronin|Ronin|5|t|KM|5|0|0|10|0|0
 graveyard|Graveyard|5|s|W|7|0|0|6|0|0
-archer-queen|Archer Queen|5|t|AKC|6|0|0|6|0|0
+archer-queen|Archer Queen|5|t|AKC|6|8|0|6|8|0
 monk|Monk|5|t|MC|5|0|0|6|0|0
 goblinstein|Goblinstein|5|t|WTC|6|0|0|10|0|0
 elite-barbarians|Elite Barbarians|6|t|K|3|7|0|3|6|0
@@ -123,7 +123,8 @@ lava-hound|Lava Hound|7|t|WT|8|0|0|7|0|0
 mega-knight|Mega Knight|7|t|STM|5|6|0|4|6|0
 golem|Golem|8|t|WT|8|0|0|5|0|0
 three-musketeers|Three Musketeers|9|t|A|7|0|0|5|0|0
-mirror|Mirror|3|s||4|4|0|2|3|0`;
+mirror|Mirror|3|s||4|4|0|2|3|0
+barbarian-king|Barbarian King|7|t|TKC|6|0|0|6|0|0`;
 
 const CARDS=RAW.trim().split('\n').map(l=>{const[id,name,e,type,tags,p,ev,he,p2,ev2,he2]=l.split('|');return{id,name,e:+e,type,tags,p:+p,ev:+ev,he:+he,p2:+p2,ev2:+ev2,he2:+he2}});
 /* An Evo or Hero is the same card with something extra, so it can never be rated below its own card. Usage-based
@@ -438,7 +439,9 @@ const GIMMICKS=[
 const FLYING_IDS='lava-hound balloon minion-giant bats minions minion-horde mega-minion baby-dragon inferno-dragon electro-dragon skeleton-dragons phoenix flying-machine'.split(' ');
 /* Forms announced for an upcoming season. Until their release day nobody can own them, so the builder blocks them
    even for a collection marked "own all". After that day, a player tag lookup reports them like any other form. */
-const RELEASES={'giant':{evo:'2026-11-02'},'mirror':{evo:'2026-11-09'}};
+const RELEASES={'giant':{evo:'2026-11-02'},'mirror':{evo:'2026-11-09'},
+  // Season 90. Barbarian King is a new 7-elixir Champion; Evo Archer Queen is the first Champion Evolution.
+  'barbarian-king':{base:'2026-12-07'},'archer-queen':{evo:'2026-12-07'}};
 /* How each Evolution is doing in Ranked: [win rate %, share of decks %]. RoyaleTracker, three weeks to EVO_STATS_DATE.
    Shown in Unlock next so a player with Evo shards can see which missing Evo is winning the most. */
 const EVO_STATS={'witch':[48.4,11.7],'mega-knight':[48.7,10.5],'firecracker':[48.1,8.3],'skeleton-barrel':[51.9,8.0],'tesla':[47.9,6.9],'cannon':[49.7,6.8],'elite-barbarians':[51.1,6.6],'battle-ram':[53.0,6.5],'baby-dragon':[52.0,6.2],'goblin-barrel':[50.4,6.2],'zap':[52.5,5.8],'skeleton-army':[51.0,5.7],'royal-ghost':[52.7,5.6],'royal-hogs':[50.6,5.1],'valkyrie':[47.6,4.8],'lumberjack':[51.9,4.7],'mortar':[53.3,4.7],'musketeer':[50.0,4.5],'skeletons':[48.9,4.3],'furnace':[50.9,4.2],'inferno-dragon':[51.3,4.1],'giant-snowball':[50.4,3.9],'electro-giant':[50.4,3.6],'electro-dragon':[51.0,3.4],'wizard':[49.2,3.4],'bats':[49.8,3.3],'dart-goblin':[48.2,3.2],'archers':[50.2,3.1],'pekka':[49.7,3.1],'knight':[50.7,2.9],'executioner':[48.8,2.9],'royal-recruits':[52.0,2.9],'minion-horde':[51.4,2.8],'princess':[50.0,2.7],'goblin-cage':[52.7,2.5],'wall-breakers':[49.5,2.2],'royal-giant':[49.2,1.9],'goblin-drill':[49.9,1.9],'barbarians':[51.2,1.3],'hunter':[48.5,1.2],'giant':[48.5,1.0],'goblin-giant':[52.2,0.9],'bomber':[49.6,0.7],'ice-spirit':[46.5,0.5]};

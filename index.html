@@ -934,7 +934,7 @@ html{overflow-x:clip}
       <footer class="foot">
         <div class="footbrand"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="20.5" fill="none" stroke="url(#lg-ring)" stroke-width="1.6" opacity=".9"/><path d="M22 7.5c5.2 7 10 12 10 17.6a10 10 0 0 1-20 0c0-5.600 4.800-10.600 10-17.600z" fill="url(#lg-drop)"/></svg><span>Elixir Forge</span></div>
         <p id="datanote"></p>
-        <p class="ver">Site version Nov 16, 10:17 PM</p>
+        <p class="ver">Site version Dec 1, 8:38 PM</p>
         <p>Your collections, saved decks and results are stored only in this browser. Looking up a player tag sends that tag to the Elixir Forge server, which asks Supercell's official API for the public profile.</p>
         <p>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy.</p>
       </footer>
@@ -1049,7 +1049,7 @@ ram-rider|Ram Rider|5|t|W|6|0|0|8|0|0
 goblin-machine|Goblin Machine|5|t|W|3|0|0|5|0|0
 ronin|Ronin|5|t|KM|5|0|0|10|0|0
 graveyard|Graveyard|5|s|W|7|0|0|6|0|0
-archer-queen|Archer Queen|5|t|AKC|6|0|0|6|0|0
+archer-queen|Archer Queen|5|t|AKC|6|8|0|6|8|0
 monk|Monk|5|t|MC|5|0|0|6|0|0
 goblinstein|Goblinstein|5|t|WTC|6|0|0|10|0|0
 elite-barbarians|Elite Barbarians|6|t|K|3|7|0|3|6|0
@@ -1070,7 +1070,8 @@ lava-hound|Lava Hound|7|t|WT|8|0|0|7|0|0
 mega-knight|Mega Knight|7|t|STM|5|6|0|4|6|0
 golem|Golem|8|t|WT|8|0|0|5|0|0
 three-musketeers|Three Musketeers|9|t|A|7|0|0|5|0|0
-mirror|Mirror|3|s||4|4|0|2|3|0`;
+mirror|Mirror|3|s||4|4|0|2|3|0
+barbarian-king|Barbarian King|7|t|TKC|6|0|0|6|0|0`;
 
 const CARDS=RAW.trim().split('\n').map(l=>{const[id,name,e,type,tags,p,ev,he,p2,ev2,he2]=l.split('|');return{id,name,e:+e,type,tags,p:+p,ev:+ev,he:+he,p2:+p2,ev2:+ev2,he2:+he2}});
 /* An Evo or Hero is the same card with something extra, so it can never be rated below its own card. Usage-based
@@ -1385,7 +1386,9 @@ const GIMMICKS=[
 const FLYING_IDS='lava-hound balloon minion-giant bats minions minion-horde mega-minion baby-dragon inferno-dragon electro-dragon skeleton-dragons phoenix flying-machine'.split(' ');
 /* Forms announced for an upcoming season. Until their release day nobody can own them, so the builder blocks them
    even for a collection marked "own all". After that day, a player tag lookup reports them like any other form. */
-const RELEASES={'giant':{evo:'2026-11-02'},'mirror':{evo:'2026-11-09'}};
+const RELEASES={'giant':{evo:'2026-11-02'},'mirror':{evo:'2026-11-09'},
+  // Season 90. Barbarian King is a new 7-elixir Champion; Evo Archer Queen is the first Champion Evolution.
+  'barbarian-king':{base:'2026-12-07'},'archer-queen':{evo:'2026-12-07'}};
 /* How each Evolution is doing in Ranked: [win rate %, share of decks %]. RoyaleTracker, three weeks to EVO_STATS_DATE.
    Shown in Unlock next so a player with Evo shards can see which missing Evo is winning the most. */
 const EVO_STATS={'witch':[48.4,11.7],'mega-knight':[48.7,10.5],'firecracker':[48.1,8.3],'skeleton-barrel':[51.9,8.0],'tesla':[47.9,6.9],'cannon':[49.7,6.8],'elite-barbarians':[51.1,6.6],'battle-ram':[53.0,6.5],'baby-dragon':[52.0,6.2],'goblin-barrel':[50.4,6.2],'zap':[52.5,5.8],'skeleton-army':[51.0,5.7],'royal-ghost':[52.7,5.6],'royal-hogs':[50.6,5.1],'valkyrie':[47.6,4.8],'lumberjack':[51.9,4.7],'mortar':[53.3,4.7],'musketeer':[50.0,4.5],'skeletons':[48.9,4.3],'furnace':[50.9,4.2],'inferno-dragon':[51.3,4.1],'giant-snowball':[50.4,3.9],'electro-giant':[50.4,3.6],'electro-dragon':[51.0,3.4],'wizard':[49.2,3.4],'bats':[49.8,3.3],'dart-goblin':[48.2,3.2],'archers':[50.2,3.1],'pekka':[49.7,3.1],'knight':[50.7,2.9],'executioner':[48.8,2.9],'royal-recruits':[52.0,2.9],'minion-horde':[51.4,2.8],'princess':[50.0,2.7],'goblin-cage':[52.7,2.5],'wall-breakers':[49.5,2.2],'royal-giant':[49.2,1.9],'goblin-drill':[49.9,1.9],'barbarians':[51.2,1.3],'hunter':[48.5,1.2],'giant':[48.5,1.0],'goblin-giant':[52.2,0.9],'bomber':[49.6,0.7],'ice-spirit':[46.5,0.5]};
@@ -1407,10 +1410,16 @@ function assignForms(ids,ctx){
   const key=(ctx.tag||'')+[...ids].sort().join(',');
   if(memo.has(key))return memo.get(key);
   const done=v=>(memo.set(key,v),v);
-  const mand=[],opts=[];
+  const mand=[],opts=[];let champEvo=null;
   for(const id of ids){
     const c=C[id],f=ctx.forms[id]||'any',ban=(ctx.ban&&ctx.ban[id])||NOBAN;
-    if(isChamp(c)){mand.push({id,form:'champ',v:pw(c,ctx)+CHAMP_GAIN});continue;}
+    if(isChamp(c)){
+      // Champion Evolution (Evo Archer Queen): she takes the Wild slot and the deck's other two special slots merge
+      // into one, so the deck has her plus ONE other Evo or Hero. Tried below as an alternative to the normal layout.
+      if(f==='evo'){if(!c.ev||ban.has('evo'))return done(null);champEvo={id,form:'evo',champ:true,v:evP(c,ctx),forced:true};continue;}
+      if(c.ev&&!ban.has('evo')&&f!=='normal')champEvo={id,form:'evo',champ:true,v:evP(c,ctx)};
+      mand.push({id,form:'champ',champ:true,v:pw(c,ctx)+CHAMP_GAIN});continue;
+    }
     if(f==='evo'){if(!c.ev||ban.has('evo'))return done(null);mand.push({id,form:'evo',v:evP(c,ctx)});continue;}
     if(f==='hero'){if(!c.he||ban.has('hero'))return done(null);mand.push({id,form:'hero',v:heP(c,ctx)});continue;}
     if(f==='normal'){if(ban.has('normal'))return done(null);continue;}
@@ -1420,12 +1429,12 @@ function assignForms(ids,ctx){
   }
   // Cards whose normal version is blocked may only appear in a special slot.
   const mustSpecial=ids.filter(id=>ctx.ban&&ctx.ban[id]&&ctx.ban[id].has('normal')&&!isChamp(C[id]));
-  if(mand.filter(m=>m.form==='champ').length>ctx.maxChamps)return done(null);
+  if(mand.filter(m=>m.champ).length+(champEvo&&champEvo.forced?1:0)>ctx.maxChamps)return done(null);
   if(mand.length>3)return done(null);
   // Fill all 3 special slots whenever the player owns enough Evos/Heroes. Only a player who doesn't
   // (a new account) gets fewer, and every empty slot costs the deck heavily so full decks always win.
   let best=null;
-  for(let total=3;total>=mand.length&&!best;total--){
+  for(let total=3;total>=mand.length&&!best&&!(champEvo&&champEvo.forced);total--){
     const need=total-mand.length;
     const test=sel=>{
       const all=mand.concat(sel);
@@ -1444,6 +1453,19 @@ function assignForms(ids,ctx){
       for(let i=start;i<opts.length;i++){if(sel.some(s=>s.id===opts[i].id))continue;rec(i+1,sel.concat(opts[i]));}
     };
     rec(0,[]);
+  }
+  if(champEvo){
+    // The Champion-Evolution layout: the Evo Champion plus one other special (a pinned Evo or Hero if there is one).
+    const others=mand.filter(m=>m.id!==champEvo.id);
+    if(others.length<=1&&!mustSpecial.some(id=>id!==champEvo.id&&!others.concat(opts).some(x=>x.id===id))){
+      const pool=others.length?others:opts;
+      for(const o of pool.length?pool:[null]){
+        const all=[champEvo].concat(o?[o]:[]);
+        if(mustSpecial.some(id=>!all.some(x=>x.id===id)))continue;
+        const g=all.reduce((a,x)=>a+x.v-pw(C[x.id],ctx),0);
+        if(!best||g>best.value+1e-9)best={specials:all,value:g,sum:all.reduce((a,x)=>a+x.v,0),empty:o?0:1,champEvo:true};
+      }
+    }
   }
   return done(best);
 }
@@ -1955,6 +1977,9 @@ function orderDeck(ids,forms){
   const sp=forms?forms.specials:[];
   const evos=sp.filter(s=>s.form==='evo'),hcs=sp.filter(s=>s.form!=='evo');
   const slots=[];
+  // With a Champion Evolution both special cards sit in Wild slots, the Champion first.
+  if(sp.some(s=>s.champ&&s.form==='evo')){const ce=sp.find(s=>s.champ&&s.form==='evo'),o=sp.filter(s=>s!==ce);
+    return [{...ce,slot:'Wild slot'},...o.map(x=>({...x,slot:'Wild slot'}))].concat(ids.filter(id=>!sp.some(s=>s.id===id)).sort((a,b)=>C[a].e-C[b].e).map(id=>({id,form:isChamp(C[id])?'champ':null,slot:''})));}
   if(evos[0])slots.push({...evos[0],slot:'Evo slot'});
   if(hcs[0])slots.push({...hcs[0],slot:'Hero slot'});
   const wild=evos[1]||hcs[1];
@@ -1968,7 +1993,7 @@ function orderDeck(ids,forms){
    The code is version + three bitfields in base-36, using the card list order, so it stays short. */
 // Collection codes store Evos and Heroes as bit positions, so forms released after launch go at the END of these
 // lists (in release order) however early their card sits in the table. Otherwise every older code would shift.
-const LATE_EVO=['electro-giant','giant','mirror'],LATE_HERO=['electro-wizard']; // in release order
+const LATE_EVO=['electro-giant','giant','mirror','archer-queen'],LATE_HERO=['electro-wizard']; // in release order
 const lateLast=(ids,late)=>ids.filter(i=>!late.includes(i)).concat(late.filter(i=>ids.includes(i)));
 const EVO_CARDS=lateLast(CARDS.filter(c=>c.ev).map(c=>c.id),LATE_EVO),HERO_CARDS=lateLast(CARDS.filter(c=>c.he).map(c=>c.id),LATE_HERO),BASE_CARDS=CARDS.map(c=>c.id),TOWER_IDS=TOWERS.map(t=>t.id);
 function bitsToStr(list,set){let b=0n;list.forEach((id,i)=>{if(set.has(id))b|=1n<<BigInt(i);});return b.toString(36);}
@@ -1991,6 +2016,7 @@ function collectionToRules(col){
   if(col.base)BASE_CARDS.forEach(id=>{if(!col.base.has(id))exclude.add(id);});
   const add=(id,f)=>{(ban[id]=ban[id]||new Set()).add(f);};
   EVO_CARDS.forEach(id=>{if(!col.evo.has(id))add(id,'evo');});
+  for(const [id,r] of Object.entries(RELEASES))if(r.base&&unreleased(id,'base'))exclude.add(id); // a card not out yet
   HERO_CARDS.forEach(id=>{if(!col.hero.has(id))add(id,'hero');});
   for(const [id,r] of Object.entries(RELEASES))for(const f of Object.keys(r))if(unreleased(id,f))add(id,f); // not out yet
   return{exclude,ban};
@@ -2082,6 +2108,7 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTim
 /* ---------- profiles (a player's collection) ---------- */
 const allEvo=()=>EVO_CARDS.slice(),allHero=()=>HERO_CARDS.slice();
 // Forms players can have today (announced ones appear on their release day); used for counts and the collection editor.
+const liveBase=()=>BASE_CARDS.filter(i=>!unreleased(i,'base'));
 const liveEvo=()=>EVO_CARDS.filter(i=>!unreleased(i,'evo')),liveHero=()=>HERO_CARDS.filter(i=>!unreleased(i,'hero'));
 function newProfile(name,extra){return Object.assign({id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,tag:null,source:'unset',col:{base:null,evo:allEvo(),hero:allHero(),towers:TOWER_IDS.slice()},levels:null,updated:Date.now()},extra||{});}
 /* Everything read back from this browser's storage or from a pasted backup code goes through these, so an entry from
@@ -2280,14 +2307,14 @@ function sourceLine(p){
 function playerHTML(key){
   const p=prof(key),r=state.rules[key],duo=state.mode==='duo';
   const cs=colSets(p);
-  const baseHave=cs.base?cs.base.size:BASE_CARDS.length;
+  const baseHave=cs.base?liveBase().filter(i=>cs.base.has(i)).length:liveBase().length;
   const opts=profiles.map(x=>`<option value="${esc(x.id)}"${x.id===p.id?' selected':''}>${esc(x.name)}</option>`).join('');
   const towerOpts=['auto',...TOWER_IDS.filter(t=>cs.towers.has(t))].map(t=>`<option value="${t}"${r.tower===t?' selected':''}>${t==='auto'?'Recommended for each deck':TOWER[t].name}</option>`).join('');
   return `<div class="player ${key==='B'?'b':''}" data-key="${key}">
     <div class="phead"><span class="pbadge" aria-hidden="true">${key==='A'?1:2}</span>
       <input class="pname" id="pname-${key}" value="${esc(p.name)}" aria-label="Player name" maxlength="24">
       <select class="pswitch" id="pswitch-${key}" aria-label="Switch player">${opts}<option value="__new">New player</option><option value="__code">Add from share code</option>${profiles.length>2?`<option value="__del">Remove ${esc(p.name)}</option>`:''}</select></div>
-    <div class="colsum">${meter('e','Evos',liveEvo().filter(i=>cs.evo.has(i)).length,liveEvo().length)}${meter('h','Heroes',liveHero().filter(i=>cs.hero.has(i)).length,liveHero().length)}${meter('','Cards',baseHave,BASE_CARDS.length)}</div>
+    <div class="colsum">${meter('e','Evos',liveEvo().filter(i=>cs.evo.has(i)).length,liveEvo().length)}${meter('h','Heroes',liveHero().filter(i=>cs.hero.has(i)).length,liveHero().length)}${meter('','Cards',baseHave,liveBase().length)}</div>
     ${sourceLine(p)}
     <div class="field"><label class="lbl" for="tag-${key}">Player tag</label>
       <div class="tagrow"><input type="text" id="tag-${key}" placeholder="#2PP" value="${p.tag?'#'+esc(p.tag):''}" autocomplete="off" spellcheck="false"><button class="btn" type="button" data-act="lookup">Load</button></div>
@@ -2422,13 +2449,13 @@ function editorItems(){
   let list;
   if(editor.tab==='evo')list=liveEvo().map(id=>({id,on:cs.evo.has(id)}));
   else if(editor.tab==='hero')list=liveHero().map(id=>({id,on:cs.hero.has(id)}));
-  else if(editor.tab==='base')list=BASE_CARDS.map(id=>({id,on:!cs.base||cs.base.has(id)}));
+  else if(editor.tab==='base')list=liveBase().map(id=>({id,on:!cs.base||cs.base.has(id)}));
   else return TOWERS.map(t=>({id:t.id,tower:true,on:cs.towers.has(t.id)}));
   return list.filter(x=>!q||C[x.id].name.toLowerCase().includes(q)).sort((a,b)=>C[a.id].name.localeCompare(C[b.id].name));
 }
 function renderEditor(){
   const p=prof(editor.key),cs=colSets(p);
-  const tabs=[['evo','Evolutions',liveEvo().filter(i=>cs.evo.has(i)).length+'/'+liveEvo().length],['hero','Heroes',liveHero().filter(i=>cs.hero.has(i)).length+'/'+liveHero().length],['base','Cards',(cs.base?cs.base.size:BASE_CARDS.length)+'/'+BASE_CARDS.length],['tower','Tower troops',cs.towers.size+'/'+TOWERS.length]];
+  const tabs=[['evo','Evolutions',liveEvo().filter(i=>cs.evo.has(i)).length+'/'+liveEvo().length],['hero','Heroes',liveHero().filter(i=>cs.hero.has(i)).length+'/'+liveHero().length],['base','Cards',(cs.base?liveBase().filter(i=>cs.base.has(i)).length:liveBase().length)+'/'+liveBase().length],['tower','Tower troops',cs.towers.size+'/'+TOWERS.length]];
   const help={evo:'Tap every Evolution '+p.name+' has unlocked.',hero:'Tap every Hero '+p.name+' has unlocked.',base:'Most players own nearly every card. Untap any '+p.name+' hasn\'t unlocked yet.',tower:'Tap the tower troops '+p.name+' has.'}[editor.tab];
   const items=editorItems();
   $('sheet').innerHTML=`<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ed-h">
@@ -3098,9 +3125,11 @@ $('out').addEventListener('click',e=>{
 $('out').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='crtag'){e.preventDefault();loadCreator(e.target.value);}});
 
 /* ---------- Unlock next: which Evo or Hero this player doesn't own would lift their best deck the most ---------- */
+const teamReady=()=>state.mode==='duo'&&prof('B').source!=='unset';
+const unlockKey=()=>teamReady()&&state.unlock.key==='B'?'B':'A';
 function unlockCandidates(){
-  const p=prof('A'),cs=colSets(p),duo=state.mode==='duo';
-  const own=id=>!cs.base||cs.base.has(id),r=state.rules.A;
+  const k=unlockKey(),p=prof(k),cs=colSets(p),duo=state.mode==='duo';
+  const own=id=>!cs.base||cs.base.has(id),r=state.rules[k];
   // Leave out forms that aren't released yet and cards the player has ruled out under Never use.
   const out=(id,f)=>{if(unreleased(id,f))return true;const x=r&&r.exclude.get&&r.exclude.get(id);return x==='all'||x===f;};
   const evo=EVO_CARDS.filter(id=>!cs.evo.has(id)&&own(id)&&!out(id,'evo')).map(id=>({id,form:'evo',pw:duo?C[id].ev2:C[id].ev}));
@@ -3109,20 +3138,20 @@ function unlockCandidates(){
   return{missing:evo.length+hero.length,list:[...top(evo,7),...top(hero,5)]};
 }
 function renderUnlock(){
-  const p=prof('A'),u=state.unlock,cand=unlockCandidates(),duo=state.mode==='duo';
-  let body='';
+  const p=prof(unlockKey()),u=state.unlock,cand=unlockCandidates(),duo=state.mode==='duo';
+  let body=teamReady()?`<div class="gchips" role="group" aria-label="Whose unlocks">${['A','B'].map(k=>`<button type="button" class="gchip" data-unlockfor="${k}" aria-pressed="${unlockKey()===k}" ${u.busy?'disabled':''}>Unlocks for ${esc(prof(k).name)}</button>`).join('')}</div>`:'';
   if(p.source==='unset')body=`<p class="source warn">${esc(p.name)}'s collection isn't set up yet, so there is nothing to compare. ${state.api?'Load a player tag':'Use Set up collection'} under Players first.</p>`;
   else if(!cand.missing)body=`<p class="hint">${esc(p.name)} already owns every Evo and Hero for the cards in this collection.</p>`;
   else{
-    body=`<div class="btns"><button class="btn primary" type="button" data-unlockgo="1" ${u.busy?'disabled':''}>${u.busy?'Testing '+u.done+' of '+u.total+'…':(u.result?'Run again':'Find my best unlocks')}</button></div>`;
+    body+=`<div class="btns"><button class="btn primary" type="button" data-unlockgo="1" ${u.busy?'disabled':''}>${u.busy?'Testing '+u.done+' of '+u.total+'…':(u.result?'Run again':'Find my best unlocks')}</button></div>`;
     if(u.result&&u.result.error)body+=`<p class="err">${esc(u.result.error)}</p>`;
     else if(u.result){
-      const r=u.result,b0=showScore(r.base);
-      body+=`<p class="hint">${esc(r.name)}'s best ${r.duo?'2v2':'1v1'} deck scores <b style="color:var(--fg)">${b0}</b> today. Each row shows the best deck that becomes possible with one more unlock.</p>
-      <ol class="unlocks">${r.rows.map(x=>{const g=showScore(x.s)-b0;return `<li>
+      const r=u.result,sh=r.team?(x=>teamShown({s:x})):showScore,b0=sh(r.base);
+      body+=(r.team?`<p class="hint">The best team ${esc(r.name)} and ${esc(r.mate)} can build today scores <b style="color:var(--fg)">${b0}</b>. Each row is the best <b>team</b> possible once ${esc(r.name)} unlocks that card: both decks, the synergy between them and the answers they share.</p>`:`<p class="hint">${esc(r.name)}'s best ${r.duo?'2v2':'1v1'} deck scores <b style="color:var(--fg)">${b0}</b> today. Each row shows the best deck that becomes possible with one more unlock.</p>`)+`
+      <ol class="unlocks">${r.rows.map(x=>{const g=sh(x.s)-b0;return `<li>
         ${miniCard(x.id,x.form)||`<span class="badge ${x.form}">${formLabel[x.form]}</span>`}
-        <div class="swtxt"><b>${esc(displayName(x.id,x.form))}</b>${x.form==='evo'&&EVO_STATS[x.id]?`<span>Ranked: ${EVO_STATS[x.id][0].toFixed(1)}% win rate, in ${EVO_STATS[x.id][1]}% of decks</span>`:''}<span>Best deck with it scores ${showScore(x.s)}${g>0?', up '+g:g<0?', down '+(-g):', no change'}</span>
-          <div class="strip" aria-label="Deck: ${esc(orderDeck(x.ids,x.forms).map(o=>displayName(o.id,o.form)).join(', '))}">${orderDeck(x.ids,x.forms).map(o=>miniCard(o.id,o.form)||`<span class="chip" style="padding:1px 8px;font-size:12px">${esc(C[o.id].name)}</span>`).join('')}</div></div>
+        <div class="swtxt"><b>${esc(displayName(x.id,x.form))}</b>${x.form==='evo'&&EVO_STATS[x.id]?`<span>Ranked: ${EVO_STATS[x.id][0].toFixed(1)}% win rate, in ${EVO_STATS[x.id][1]}% of decks</span>`:''}<span>Best ${r.team?'team':'deck'} with it scores ${sh(x.s)}${g>0?', up '+g:g<0?', down '+(-g):', no change'}</span>
+          <div class="strip" aria-label="Deck: ${esc(orderDeck(x.ids,x.forms).map(o=>displayName(o.id,o.form)).join(', '))}">${orderDeck(x.ids,x.forms).map(o=>miniCard(o.id,o.form)||`<span class="chip" style="padding:1px 8px;font-size:12px">${esc(C[o.id].name)}</span>`).join('')}</div>${x.mate?`<span>with ${esc(r.mate)}'s deck:</span><div class="strip" aria-label="${esc(r.mate)}'s deck: ${esc(orderDeck(x.mate,x.mateForms).map(o=>displayName(o.id,o.form)).join(', '))}">${orderDeck(x.mate,x.mateForms).map(o=>miniCard(o.id,o.form)||`<span class="chip" style="padding:1px 8px;font-size:12px">${esc(C[o.id].name)}</span>`).join('')}</div>`:''}</div>
         <span class="gain ${g>0?'up':''}">${g>0?'+'+g:g}</span></li>`;}).join('')}</ol>
       <p class="hint">Tested the ${r.rows.length} strongest of ${r.missing} missing Evos and Heroes. Scores come from a quick search, so a difference of a point or two is noise.</p>`;
     }
@@ -3135,16 +3164,33 @@ function renderUnlock(){
       <ol class="unlocks shards">${miss.slice(0,8).map(id=>{const [w,us]=EVO_STATS[id],d=w-EVO_STATS_AVG;return `<li>${miniCard(id,'evo')||'<span class="badge evo">Evo</span>'}<div class="swtxt"><b>${esc(displayName(id,'evo'))}</b><span>${w.toFixed(1)}% win rate, in ${us}% of decks${us<2?' (few players use it, so the number is less certain)':''}</span></div><span class="gain ${d>0?'up':''}">${d>0?'+':''}${d.toFixed(1)}</span></li>`;}).join('')}</ol>
       ${miss.length>8?`<p class="hint">${miss.length-8} more missing Evos are below these.</p>`:''}`;
   }
-  if(p.source!=='unset'&&cand.missing&&!u.result&&!u.busy&&u.auto!==p.id+state.mode){u.auto=p.id+state.mode;setTimeout(runUnlock,0);}
+  if(p.source!=='unset'&&cand.missing&&!u.result&&!u.busy&&u.auto!==p.id+state.mode+unlockKey()){u.auto=p.id+state.mode+unlockKey();setTimeout(runUnlock,0);}
   $('out').innerHTML=`<section class="panel"><h2>What to unlock next</h2>
-    <p class="hint">Finds the Evos and Heroes ${esc(p.name)} doesn't own yet that would improve their best ${duo?'2v2':'1v1'} deck the most.</p>${body}</section>`;
+    <p class="hint">Finds the Evos and Heroes ${esc(p.name)} doesn't own yet that would improve ${teamReady()?'your best 2v2 team':'their best '+(duo?'2v2':'1v1')+' deck'} the most.</p>${body}</section>`;
   setStatus('');
 }
 async function runUnlock(){
   const u=state.unlock;if(u.busy)return;
-  const p=prof('A'),duo=state.mode==='duo',cand=unlockCandidates(),so=sideOpts('A');
+  const key=unlockKey(),p=prof(key),duo=state.mode==='duo',team=teamReady(),cand=unlockCandidates(),so=sideOpts(key);
   u.busy=true;u.result=null;u.done=0;u.total=cand.list.length;renderUnlock();
   try{
+    if(team){
+      /* 2v2 with both players: each unlock is judged by the best TEAM it allows (16 cards together, synergy and
+         shared answers included), not by one deck on its own. */
+      const other=key==='A'?'B':'A',side=(k,extra)=>({...sideOpts(k),locked:[],forms:{},style:'any',role:'flex',levels:null,levelRef:0,...(extra||{})});
+      const pr=$('priority').value,N=names(),run=async(ex)=>{const o={maxAvg:+$('maxavg').value,count:1,priority:pr,names:N,vs:null,levelW:0};o[key]=side(key,ex);o[other]=side(other);return (await runJob('duo',o))[0];};
+      const b1=await run(),b2=await run(),s0=Math.max(b1?b1.s:0,b2?b2.s:0),rows=[];
+      for(const c of cand.list){
+        const ban=Object.fromEntries(Object.entries(so.ban).map(([k,v])=>[k,new Set(v)]));
+        if(ban[c.id])ban[c.id].delete(c.form);
+        const pr1=await run({ban,locked:[c.id],forms:{[c.id]:c.form}});
+        if(pr1)rows.push({id:c.id,form:c.form,s:pr1.s,ids:pr1[key],forms:key==='A'?pr1.sa.forms:pr1.sb.forms,mate:pr1[other],mateForms:key==='A'?pr1.sb.forms:pr1.sa.forms});
+        u.done++;if(state.view==='unlock')renderUnlock();
+      }
+      rows.sort((a,b)=>b.s-a.s);
+      u.result={rows:rows.slice(0,6),base:s0,missing:cand.missing,name:p.name,mate:prof(other).name,duo:true,team:true};
+      throw 'done';
+    }
     const base={...so,locked:[],forms:{},style:'any',role:'flex',maxAvg:+$('maxavg').value,count:1,maxChamps:1,vs:null,levels:null,levelRef:0,levelW:0,duo,restarts:60};
     const b1=(await runJob('gen',base))[0],b2=(await runJob('gen',base))[0];
     const s0=Math.max(b1?b1.s:0,b2?b2.s:0);
@@ -3158,11 +3204,11 @@ async function runUnlock(){
     }
     rows.sort((a,b)=>b.s-a.s);
     u.result={rows:rows.slice(0,6),base:s0,missing:cand.missing,name:p.name,duo};
-  }catch(e){u.result={error:'The test hit an error: '+e.message};}
+  }catch(e){if(e!=='done')u.result={error:'The test hit an error: '+e.message};}
   if(u.stale){u.stale=false;u.result=null;u.auto=null;} // the player or mode changed while this ran
   u.busy=false;if(state.view==='unlock')renderUnlock();
 }
-$('out').addEventListener('click',e=>{if(e.target.closest('[data-unlockgo]'))runUnlock();});
+$('out').addEventListener('click',e=>{if(e.target.closest('[data-unlockgo]'))runUnlock();const f=e.target.closest('[data-unlockfor]');if(f&&!state.unlock.busy&&state.unlock.key!==f.dataset.unlockfor){state.unlock.key=f.dataset.unlockfor;state.unlock.result=null;renderUnlock();}});
 
 /* ---------- result actions ---------- */
 function lockList(ids,forms){return orderDeck(ids,forms).map(o=>({id:o.id,form:o.form==='evo'?'evo':o.form==='hero'?'hero':isChamp(C[o.id])?'any':'normal'}));}

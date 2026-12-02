@@ -13,10 +13,16 @@ function assignForms(ids,ctx){
   const key=(ctx.tag||'')+[...ids].sort().join(',');
   if(memo.has(key))return memo.get(key);
   const done=v=>(memo.set(key,v),v);
-  const mand=[],opts=[];
+  const mand=[],opts=[];let champEvo=null;
   for(const id of ids){
     const c=C[id],f=ctx.forms[id]||'any',ban=(ctx.ban&&ctx.ban[id])||NOBAN;
-    if(isChamp(c)){mand.push({id,form:'champ',v:pw(c,ctx)+CHAMP_GAIN});continue;}
+    if(isChamp(c)){
+      // Champion Evolution (Evo Archer Queen): she takes the Wild slot and the deck's other two special slots merge
+      // into one, so the deck has her plus ONE other Evo or Hero. Tried below as an alternative to the normal layout.
+      if(f==='evo'){if(!c.ev||ban.has('evo'))return done(null);champEvo={id,form:'evo',champ:true,v:evP(c,ctx),forced:true};continue;}
+      if(c.ev&&!ban.has('evo')&&f!=='normal')champEvo={id,form:'evo',champ:true,v:evP(c,ctx)};
+      mand.push({id,form:'champ',champ:true,v:pw(c,ctx)+CHAMP_GAIN});continue;
+    }
     if(f==='evo'){if(!c.ev||ban.has('evo'))return done(null);mand.push({id,form:'evo',v:evP(c,ctx)});continue;}
     if(f==='hero'){if(!c.he||ban.has('hero'))return done(null);mand.push({id,form:'hero',v:heP(c,ctx)});continue;}
     if(f==='normal'){if(ban.has('normal'))return done(null);continue;}
@@ -26,12 +32,12 @@ function assignForms(ids,ctx){
   }
   // Cards whose normal version is blocked may only appear in a special slot.
   const mustSpecial=ids.filter(id=>ctx.ban&&ctx.ban[id]&&ctx.ban[id].has('normal')&&!isChamp(C[id]));
-  if(mand.filter(m=>m.form==='champ').length>ctx.maxChamps)return done(null);
+  if(mand.filter(m=>m.champ).length+(champEvo&&champEvo.forced?1:0)>ctx.maxChamps)return done(null);
   if(mand.length>3)return done(null);
   // Fill all 3 special slots whenever the player owns enough Evos/Heroes. Only a player who doesn't
   // (a new account) gets fewer, and every empty slot costs the deck heavily so full decks always win.
   let best=null;
-  for(let total=3;total>=mand.length&&!best;total--){
+  for(let total=3;total>=mand.length&&!best&&!(champEvo&&champEvo.forced);total--){
     const need=total-mand.length;
     const test=sel=>{
       const all=mand.concat(sel);
@@ -50,6 +56,19 @@ function assignForms(ids,ctx){
       for(let i=start;i<opts.length;i++){if(sel.some(s=>s.id===opts[i].id))continue;rec(i+1,sel.concat(opts[i]));}
     };
     rec(0,[]);
+  }
+  if(champEvo){
+    // The Champion-Evolution layout: the Evo Champion plus one other special (a pinned Evo or Hero if there is one).
+    const others=mand.filter(m=>m.id!==champEvo.id);
+    if(others.length<=1&&!mustSpecial.some(id=>id!==champEvo.id&&!others.concat(opts).some(x=>x.id===id))){
+      const pool=others.length?others:opts;
+      for(const o of pool.length?pool:[null]){
+        const all=[champEvo].concat(o?[o]:[]);
+        if(mustSpecial.some(id=>!all.some(x=>x.id===id)))continue;
+        const g=all.reduce((a,x)=>a+x.v-pw(C[x.id],ctx),0);
+        if(!best||g>best.value+1e-9)best={specials:all,value:g,sum:all.reduce((a,x)=>a+x.v,0),empty:o?0:1,champEvo:true};
+      }
+    }
   }
   return done(best);
 }
@@ -561,6 +580,9 @@ function orderDeck(ids,forms){
   const sp=forms?forms.specials:[];
   const evos=sp.filter(s=>s.form==='evo'),hcs=sp.filter(s=>s.form!=='evo');
   const slots=[];
+  // With a Champion Evolution both special cards sit in Wild slots, the Champion first.
+  if(sp.some(s=>s.champ&&s.form==='evo')){const ce=sp.find(s=>s.champ&&s.form==='evo'),o=sp.filter(s=>s!==ce);
+    return [{...ce,slot:'Wild slot'},...o.map(x=>({...x,slot:'Wild slot'}))].concat(ids.filter(id=>!sp.some(s=>s.id===id)).sort((a,b)=>C[a].e-C[b].e).map(id=>({id,form:isChamp(C[id])?'champ':null,slot:''})));}
   if(evos[0])slots.push({...evos[0],slot:'Evo slot'});
   if(hcs[0])slots.push({...hcs[0],slot:'Hero slot'});
   const wild=evos[1]||hcs[1];
@@ -574,7 +596,7 @@ function orderDeck(ids,forms){
    The code is version + three bitfields in base-36, using the card list order, so it stays short. */
 // Collection codes store Evos and Heroes as bit positions, so forms released after launch go at the END of these
 // lists (in release order) however early their card sits in the table. Otherwise every older code would shift.
-const LATE_EVO=['electro-giant','giant','mirror'],LATE_HERO=['electro-wizard']; // in release order
+const LATE_EVO=['electro-giant','giant','mirror','archer-queen'],LATE_HERO=['electro-wizard']; // in release order
 const lateLast=(ids,late)=>ids.filter(i=>!late.includes(i)).concat(late.filter(i=>ids.includes(i)));
 const EVO_CARDS=lateLast(CARDS.filter(c=>c.ev).map(c=>c.id),LATE_EVO),HERO_CARDS=lateLast(CARDS.filter(c=>c.he).map(c=>c.id),LATE_HERO),BASE_CARDS=CARDS.map(c=>c.id),TOWER_IDS=TOWERS.map(t=>t.id);
 function bitsToStr(list,set){let b=0n;list.forEach((id,i)=>{if(set.has(id))b|=1n<<BigInt(i);});return b.toString(36);}
@@ -597,6 +619,7 @@ function collectionToRules(col){
   if(col.base)BASE_CARDS.forEach(id=>{if(!col.base.has(id))exclude.add(id);});
   const add=(id,f)=>{(ban[id]=ban[id]||new Set()).add(f);};
   EVO_CARDS.forEach(id=>{if(!col.evo.has(id))add(id,'evo');});
+  for(const [id,r] of Object.entries(RELEASES))if(r.base&&unreleased(id,'base'))exclude.add(id); // a card not out yet
   HERO_CARDS.forEach(id=>{if(!col.hero.has(id))add(id,'hero');});
   for(const [id,r] of Object.entries(RELEASES))for(const f of Object.keys(r))if(unreleased(id,f))add(id,f); // not out yet
   return{exclude,ban};

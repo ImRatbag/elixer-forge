@@ -53,7 +53,7 @@ console.log('engine rule tests passed:', decks, 'decks checked');
 // Forms released after launch sit at the end of the Evo/Hero lists, so older collection codes keep their meaning.
 {
   const E2 = new Function(src + '; return {EVO_CARDS,HERO_CARDS,encodeCollection,decodeCollection,C};')();
-  assert.deepEqual(E2.EVO_CARDS.slice(-3), ['electro-giant', 'giant', 'mirror']); assert.equal(E2.HERO_CARDS.at(-1), 'electro-wizard');
+  assert.deepEqual(E2.EVO_CARDS.slice(-4), ['electro-giant', 'giant', 'mirror', 'archer-queen']); assert.equal(E2.HERO_CARDS.at(-1), 'electro-wizard');
   assert.equal(E2.C.furnace.type, 't', 'Furnace is a troop');
   const col = { base: null, evo: new Set(['knight', 'electro-giant']), hero: new Set(['electro-wizard']), towers: new Set(['tower-princess']) };
   const back = E2.decodeCollection(E2.encodeCollection(col));
@@ -63,13 +63,13 @@ console.log('engine rule tests passed:', decks, 'decks checked');
 
 // Data integrity: every reference points at a real card, every list is legal, and no form is rated below its own card.
 {
-  const D = new Function(src + '; return {C,CARDS,has,META,META2,COUNTERS,SPELL_VULN,ARCH,CARD_IDS,WIN_COUNTER,SYN_RAW,isChamp};')();
+  const D = new Function(src + '; return {C,CARDS,has,META,META2,COUNTERS,SPELL_VULN,ARCH,CARD_IDS,WIN_COUNTER,SYN_RAW,isChamp,RELEASES};')();
   const bad = [], C = D.C, chk = (id, w) => { if (!C[id]) bad.push('unknown ' + w + ': ' + id); };
   for (const c of D.CARDS) {
     for (const [b, f] of [['p', 'ev'], ['p', 'he'], ['p2', 'ev2'], ['p2', 'he2']]) if (c[f] && c[f] <= c[b]) bad.push(f + ' not above base: ' + c.id);
     if (!!c.ev !== !!c.ev2 || !!c.he !== !!c.he2) bad.push('form in one mode only: ' + c.id);
-    if (!D.CARD_IDS[c.id]) bad.push('no game id: ' + c.id);
-    if (D.isChamp(c) && (c.ev || c.he)) bad.push('champion with a form: ' + c.id);
+    if (!D.CARD_IDS[c.id] && !(D.RELEASES[c.id] || {}).base) bad.push('no game id: ' + c.id); // a card not out yet gets its ID from the game on release
+    if (D.isChamp(c) && (c.he || (c.ev && c.id !== 'archer-queen'))) bad.push('champion with a form: ' + c.id); // Evo Archer Queen is the one Champion Evolution
     if (D.has(c, 'W') && !D.COUNTERS[c.id]) bad.push('win condition without counters: ' + c.id);
     if (D.has(c, 'W') && !D.ARCH[c.id]) bad.push('win condition without a playstyle: ' + c.id);
   }
@@ -141,4 +141,18 @@ console.log('engine rule tests passed:', decks, 'decks checked');
     assert.equal(!!(rules.ban[id] && rules.ban[id].has(f)), !out, id + ' ' + f + ' gated by its release date');
   }
   console.log('release gating test passed');
+}
+
+// Evo Archer Queen: she plus exactly one other special; Barbarian King is held back until release day.
+{
+  const Q = new Function(src + '; return {assignForms,orderDeck,collectionToRules,EVO_CARDS,HERO_CARDS,C};')();
+  const ids = ['archer-queen', 'royal-hogs', 'cannon', 'skeletons', 'ice-spirit', 'the-log', 'earthquake', 'firecracker'];
+  const f = Q.assignForms(ids, { forms: { 'archer-queen': 'evo' }, ban: {}, maxChamps: 1, duo: false, tag: 'q|' });
+  assert.ok(f && f.specials.length === 2 && f.specials[0].id === 'archer-queen' && f.specials[0].form === 'evo', 'Evo AQ plus one other');
+  assert.ok(Q.orderDeck(ids, f).slice(0, 2).every(o => o.slot === 'Wild slot'), 'both shown in Wild slots');
+  const auto = Q.assignForms(ids, { forms: {}, ban: {}, maxChamps: 1, duo: false, tag: 'q2|' });
+  assert.ok(auto && (auto.specials.length === 3 || auto.champEvo), 'normal layout or the AQ layout, never something else');
+  const r = Q.collectionToRules({ base: null, evo: new Set(Q.EVO_CARDS), hero: new Set(Q.HERO_CARDS) });
+  if (Date.now() < Date.parse('2026-12-07T09:00:00Z')) assert.ok(r.exclude.has('barbarian-king'), 'Barbarian King blocked before release');
+  console.log('champion evolution test passed');
 }
